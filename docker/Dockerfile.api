@@ -1,0 +1,61 @@
+# Flask API container (api/app.py) — POST /query, GET /health.
+#
+# Design decision: python:3.11-slim base.
+#   sentence-transformers, faiss-cpu, and torch (a sentence-transformers
+#   dependency) all ship prebuilt manylinux wheels for standard platforms,
+#   so this service never needs a C/C++ toolchain to install its
+#   dependencies. The slim base (no compilers, no dev headers) is
+#   sufficient and meaningfully smaller than the full python:3.11 image for
+#   zero functional loss.
+#
+# Design decision: requirements-api.txt, not the top-level requirements.txt.
+#   This service's actual runtime import graph (api/app.py ->
+#   chains/rag_chain.py -> chains/router.py, embeddings/build_index.py,
+#   embeddings/query_index.py) never touches the ingestion scripts (arxiv,
+#   pypdf, langchain-text-splitters) or the Streamlit UI (streamlit) that
+#   the top-level requirements.txt also covers. Installing those here would
+#   be pure image bloat for code this container never imports.
+#
+# Design decision: install PyTorch's CPU-only build, not PyPI's default.
+#   sentence-transformers depends on torch, and PyPI's default torch wheel
+#   bundles full NVIDIA CUDA runtime libraries — multiple gigabytes — that
+#   this service never uses (there's no GPU anywhere in this stack; FAISS
+#   here is faiss-cpu and MiniLM inference runs on CPU). Installing the
+#   CPU-only build from PyTorch's own wheel index FIRST means pip finds
+#   torch already satisfied when it resolves sentence-transformers'
+#   dependency a moment later, and never reaches for the GPU build. This
+#   alone is the single biggest lever on this image's size (multi-GB
+#   difference).
+#
+# Design decision: the FAISS index + chunk metadata are mounted as a volume
+# at runtime (see docker-compose.yml), NOT copied into this image.
+#   data/processed/faiss_index/ is a generated artifact, regenerated
+#   periodically by re-running the Phase 1 ingestion pipeline
+#   (fetch_*.py/load_policy_pdfs.py -> chunk.py -> build_index.py) on the
+#   host — independently of any code change to this service. Baking it into
+#   the image would mean rebuilding (and re-pushing/re-pulling) a container
+#   image every time the corpus is refreshed, the way it just was in this
+#   project. Mounting it means: re-run ingestion on the host, restart this
+#   container, and it picks up the new index — no rebuild. It also keeps
+#   this image itself data-free and reproducible from source alone.
+#   Consequence: this container will fail fast at startup with a clear
+#   FileNotFoundError (see embeddings/query_index.py's
+#   load_index_and_metadata) if the volume isn't mounted or the index
+#   hasn't been built yet — that's intentional, not a bug to work around.
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements-api.txt .
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir -r requirements-api.txt
+
+# Only the code this service actually imports at runtime — not ingestion/,
+# not app/, not eval/.
+COPY embeddings/ ./embeddings/
+COPY chains/ ./chains/
+COPY api/ ./api/
+
+EXPOSE 5000
+
+CMD ["python", "api/app.py"]

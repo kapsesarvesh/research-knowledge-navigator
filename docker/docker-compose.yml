@@ -1,0 +1,58 @@
+# Runs the Flask API and Streamlit UI together. From the project root:
+#   docker compose -f docker/docker-compose.yml up --build
+#
+# Design decision: the app service reaches the api service by its Compose
+# service name ("api"), not "localhost". Compose puts both containers on a
+# shared internal network with each service name resolving via DNS to that
+# service's container — "localhost" inside the app container would mean
+# "this container", not the api container next to it. This is the ONE line
+# that differs from running app/streamlit_app.py on the host (where
+# API_BASE_URL defaults to http://localhost:5000, see .env.example);
+# everything else about that file is identical either way, by design (see
+# its Phase 3 docstring on why the UI only ever talks to the API over HTTP).
+#
+# Design decision: secrets travel via env_file, never baked into an image.
+#   Both services load ../.env at container start. Values from it live only
+#   in the running container's environment, not in any image layer — an
+#   image built from these Dockerfiles contains no key at all. This is what
+#   lets docker/Dockerfile.api and docker/Dockerfile.app be built and shared
+#   without leaking GROQ_API_KEY.
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    ports:
+      - "5000:5000"
+    env_file:
+      - ../.env
+    volumes:
+      # Read-only: this container only ever reads the pre-built index, it
+      # never writes to data/. See Dockerfile.api's comments for why this is
+      # a volume mount rather than baked into the image.
+      - ../data/processed:/app/data/processed:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.app
+    ports:
+      - "8501:8501"
+    env_file:
+      - ../.env
+    environment:
+      # Overrides whatever API_BASE_URL is set to in .env (that's meant for
+      # host-side, non-Docker use) — Compose environment: takes precedence
+      # over env_file: for the same key, so this is always correct here
+      # regardless of what .env contains.
+      API_BASE_URL: http://api:5000
+    depends_on:
+      api:
+        condition: service_healthy

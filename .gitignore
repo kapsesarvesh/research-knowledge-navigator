@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Raw pulls and derived data are regenerable via the ingestion/embeddings scripts —
+# keep the repo itself small and let each clone/environment rebuild its own data/.
+data/raw/**/*.json
+data/raw/**/*.pdf
+data/processed/*
+!data/processed/.gitkeep
+
+# Claude Code's own tool config/state — local to this machine/session, not
+# something other clones of this repo need (launch.json, settings.local.json,
+# scheduled_tasks.lock).
+.claude/
+
+.DS_Store
+Thumbs.db
+desktop.ini

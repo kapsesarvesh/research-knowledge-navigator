@@ -1,0 +1,30 @@
+# --- Phase 1: ingestion, chunking, embeddings, FAISS (all free / local / no API keys except Groq) ---
+langchain-text-splitters>=0.2.0
+sentence-transformers>=3.0.0
+faiss-cpu>=1.8.0
+numpy>=1.26.0
+
+# Data ingestion sources
+arxiv>=2.1.0              # arXiv API client
+requests>=2.31.0          # grants.gov / NSF REST APIs (both keyless)
+pypdf>=4.2.0              # local PDF parsing (IRB policy docs)
+
+# Chunk sizing uses the embedding model's own tokenizer directly (see ingestion/chunk.py),
+# so it stays exactly in sync with all-MiniLM-L6-v2's real 256-token limit.
+transformers>=4.40.0
+
+python-dotenv>=1.0.0
+tqdm>=4.66.0
+
+# --- Phase 2+: LLM, chains, serving ---
+groq>=0.9.0                # Groq's free-tier LLM API (OpenAI-compatible SDK, no cost)
+langchain>=0.2.0
+flask>=3.0.0
+streamlit>=1.37.0
+
+# This file is for local host development across the WHOLE pipeline (ingestion
+# through serving). The Docker images in docker/ deliberately do NOT use this
+# file — see requirements-api.txt / requirements-app.txt and Dockerfile.api /
+# Dockerfile.app's comments for why narrower, per-service files keep those
+# images from installing dependencies (arxiv, pypdf, langchain-text-splitters,
+# or the entire ML stack) that container never actually imports.

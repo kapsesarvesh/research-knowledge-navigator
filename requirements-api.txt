@@ -1,0 +1,15 @@
+# Runtime dependencies for the Flask API container ONLY (docker/Dockerfile.api).
+#
+# Deliberately narrower than the top-level requirements.txt: this service's
+# actual runtime import graph is api/app.py -> chains/rag_chain.py ->
+# chains/router.py + embeddings/build_index.py + embeddings/query_index.py.
+# It never touches ingestion/ (arxiv, pypdf, langchain-text-splitters — those
+# only run during the host-side Phase 1 pipeline) or app/ (streamlit) — so
+# none of that gets installed into this image. See Dockerfile.api's comments.
+
+flask>=3.0.0
+groq>=0.9.0
+python-dotenv>=1.0.0
+sentence-transformers>=3.0.0
+faiss-cpu>=1.8.0
+numpy>=1.26.0

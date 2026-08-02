@@ -1,0 +1,20 @@
+# Kept out of every image's build context (project root is the context for
+# both docker/Dockerfile.api and docker/Dockerfile.app).
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data is mounted as a volume at runtime, never baked into an image — see
+# docker/Dockerfile.api's comments for why. Excluding it here also means an
+# image build is never slowed down copying it in, even by accident.
+data/
+
+# Secrets: never copied into an image; passed in at runtime via docker-compose's
+# env_file. Excluded here too as defense-in-depth against a future Dockerfile
+# that does `COPY . .`.
+.env
+
+.claude/
+.git/

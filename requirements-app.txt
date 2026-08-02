@@ -1,0 +1,11 @@
+# Runtime dependencies for the Streamlit UI container ONLY (docker/Dockerfile.app).
+#
+# app/streamlit_app.py only ever calls the Flask API over HTTP (a deliberate
+# Phase 3 design choice — see that file's docstring) — it has zero need for
+# FAISS, sentence-transformers, torch, or Groq's SDK. Installing the full
+# requirements.txt here would pull in a multi-GB ML stack this container
+# never imports; this file is the main lever on this image's size.
+
+streamlit>=1.37.0
+requests>=2.31.0
+python-dotenv>=1.0.0
